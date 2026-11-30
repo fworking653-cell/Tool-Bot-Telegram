@@ -1,0 +1,7 @@
+{
+  "auto_start_bot": false,
+  "auto_restart_on_crash": true,
+  "minimize_to_tray": true,
+  "font_size": 12,
+  "dark_theme": true
+}

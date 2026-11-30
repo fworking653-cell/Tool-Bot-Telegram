@@ -1,0 +1,58 @@
+{
+  "admin_ids": [
+    8325031590
+  ],
+  "access_mode": "public",
+  "maintenance_mode": false,
+  "whitelist_users": [
+    8325031590
+  ],
+  "banned_users": [
+    15654
+  ],
+  "all_users": {
+    "8325031590": {
+      "id": 8325031590,
+      "name": "តាវ 阿刀 A tao",
+      "username": "@a_tao_16",
+      "joined_at": "2026-09-10 01:19:00",
+      "last_active": "2026-09-13 23:16:12",
+      "usage_count": 418,
+      "lang": "km"
+    },
+    "8495787513": {
+      "id": 8495787513,
+      "name": "Kaaaaa 😭",
+      "username": "@ahkaaaaaa12",
+      "joined_at": "2026-09-10 01:20:41",
+      "last_active": "2026-09-11 13:14:00",
+      "usage_count": 31
+    },
+    "8695359274": {
+      "id": 8695359274,
+      "name": "InfoCheck Bot",
+      "username": "@InfoCheckToolsBot",
+      "joined_at": "2026-09-11 00:42:41",
+      "last_active": "2026-09-13 23:14:36",
+      "usage_count": 3
+    },
+    "8398299834": {
+      "id": 8398299834,
+      "name": "T",
+      "username": "@ttthhh00000",
+      "joined_at": "2026-09-11 19:12:18",
+      "last_active": "2026-09-11 19:12:18",
+      "usage_count": 2
+    },
+    "828587891": {
+      "id": 828587891,
+      "name": "CHHENG EI",
+      "username": "@chhengei1",
+      "joined_at": "2026-09-13 14:25:45",
+      "last_active": "2026-09-13 15:18:46",
+      "usage_count": 5
+    }
+  },
+  "device_mode": "all_windows",
+  "user_device_policy": "allow_user_choice"
+}

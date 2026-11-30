@@ -1,0 +1,8 @@
+telethon>=1.36.0
+opentele>=1.15.1
+cryptography>=41.0.0
+pyaes>=1.6.1
+TgCrypto>=1.2.5
+requests>=2.31.0
+psutil>=5.9.0
+python-dotenv>=1.0.0
