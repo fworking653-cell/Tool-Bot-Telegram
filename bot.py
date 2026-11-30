@@ -112,10 +112,40 @@ try:
 except Exception:
     pass
 
+# ─── Persistent Storage Directory Auto-Detection (Railway Volume /app/data) ───
+VOLUME_DIR = os.environ.get("PERSISTENT_DATA_DIR", "").strip()
+if not VOLUME_DIR:
+    if os.path.exists("/app/data") and os.path.isdir("/app/data"):
+        VOLUME_DIR = "/app/data"
+    else:
+        VOLUME_DIR = "."
+
+try:
+    os.makedirs(VOLUME_DIR, exist_ok=True)
+except Exception:
+    pass
+
+# Seed default config files into persistent volume on first run if needed
+if VOLUME_DIR != ".":
+    _base_dir = os.path.dirname(os.path.abspath(__file__))
+    for _seed_file in ["admin_config.json", "user_lang.json", "user_device_prefs.json"]:
+        _dest = os.path.join(VOLUME_DIR, _seed_file)
+        _src = os.path.join(_base_dir, _seed_file)
+        if not os.path.exists(_dest) and os.path.exists(_src):
+            try:
+                shutil.copy2(_src, _dest)
+                logging.info(f"[VOLUME] Seeded {_seed_file} into persistent volume: {_dest}")
+            except Exception as _seed_err:
+                logging.warning(f"[VOLUME] Could not seed {_seed_file}: {_seed_err}")
+
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "8695359274:AAHyt3ya79TJgx_umpOfLSfZhMmGKEWgS2s").strip()
 DEFAULT_API_ID = int(os.environ.get("API_ID", "2040").strip())
 DEFAULT_API_HASH = os.environ.get("API_HASH", "b18441a1ff607e10a989891a5462e627").strip()
-DATA_DIR = os.environ.get("DATA_DIR", "user_data").strip()
+DATA_DIR = os.environ.get("DATA_DIR", os.path.join(VOLUME_DIR, "user_data")).strip()
+try:
+    os.makedirs(DATA_DIR, exist_ok=True)
+except Exception:
+    pass
 GLOBAL_MAX_CONCURRENT_TASKS = int(os.environ.get("MAX_CONCURRENT_TASKS", "20").strip())
 
 class DynamicGlobalSemaphore:
@@ -177,7 +207,8 @@ DEFAULT_DC_IPS = {
 }
 
 # ─── Global Bot Instance & In-Memory Stores ───
-bot = TelegramClient("bot_session", DEFAULT_API_ID, DEFAULT_API_HASH)
+BOT_SESSION_PATH = os.path.join(VOLUME_DIR, "bot_session")
+bot = TelegramClient(BOT_SESSION_PATH, DEFAULT_API_ID, DEFAULT_API_HASH)
 
 user_state: Dict[int, Dict[str, Any]] = {}
 user_default_2fa: Dict[int, str] = {}    # user_id -> default / old 2FA password
@@ -192,7 +223,7 @@ user_pending_batch: Dict[int, Dict[str, Any]] = {} # user_id -> uploaded batch w
 busy_users: Set[int] = set()
 
 # ─── Persistent User Language Preferences ───
-USER_LANG_FILE = "user_lang.json"
+USER_LANG_FILE = os.path.join(VOLUME_DIR, "user_lang.json")
 user_lang: Dict[int, str] = {}           # user_id -> 'km' | 'en' | 'zh'
 
 def load_user_lang() -> Dict[int, str]:
@@ -264,7 +295,7 @@ def set_user_lang(user_id: int, lang: str):
         pass
 
 # ─── Admin Control & Access System ───
-ADMIN_CONFIG_FILE = "admin_config.json"
+ADMIN_CONFIG_FILE = os.path.join(VOLUME_DIR, "admin_config.json")
 BOT_START_TIME = time.time()
 
 def load_admin_config() -> dict:
@@ -694,7 +725,7 @@ DEVICE_PROFILES = {
 }
 
 user_device_mode: Dict[int, str] = {}
-USER_DEVICE_PREFS_FILE = "user_device_prefs.json"
+USER_DEVICE_PREFS_FILE = os.path.join(VOLUME_DIR, "user_device_prefs.json")
 
 def load_user_device_prefs() -> dict:
     if os.path.exists(USER_DEVICE_PREFS_FILE):

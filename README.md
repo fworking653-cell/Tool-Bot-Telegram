@@ -87,7 +87,18 @@ In your Railway project dashboard:
 | `API_ID` | `2040` | Telegram API ID from [my.telegram.org](https://my.telegram.org) |
 | `API_HASH` | `b18441a1ff607e10a989891a5462e627` | Telegram API Hash |
 | `ADMIN_ID` | `8325031590` | Owner's Telegram User ID |
+| `PERSISTENT_DATA_DIR` | `/app/data` | Persistent Storage Mount Path (Railway Volume) |
 | `MAX_CONCURRENT_TASKS` | `20` | Max simultaneous tasks |
+
+---
+
+### Step 4: Attach Persistent Volume (Optional but Recommended)
+
+To keep your session files, admin whitelist, and user language preferences permanently across redeployments:
+1. In Railway, right click the canvas or click **"+ Create"** -> **"Volume"**.
+2. Connect the volume to your `worker` service.
+3. In Volume Settings, set **Mount Path** to `/app/data` (matches your `worker-volume`).
+4. The bot will automatically detect `/app/data`, seed initial configs, and store all sessions persistently.
 
 4. Railway will automatically redeploy with the environment variables.
 5. Check the **"Deployments"** -> **"View Logs"** tab: You will see:
