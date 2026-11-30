@@ -206,9 +206,23 @@ DEFAULT_DC_IPS = {
     5: ("91.108.56.130", 443),
 }
 
+# Purge any old / corrupt bot session files from volume or local directory to ensure fresh bot auth
+for _candidate in [
+    os.path.join(VOLUME_DIR, "bot_session.session"),
+    os.path.join(VOLUME_DIR, "bot_session.session-journal"),
+    "bot_session.session",
+    "bot_session.session-journal"
+]:
+    if os.path.exists(_candidate):
+        try:
+            os.remove(_candidate)
+            logging.info(f"[CLEANUP] Purged stale bot session file: {_candidate}")
+        except Exception:
+            pass
+
 # ─── Global Bot Instance & In-Memory Stores ───
-BOT_SESSION_PATH = os.path.join(VOLUME_DIR, "bot_session")
-bot = TelegramClient(BOT_SESSION_PATH, DEFAULT_API_ID, DEFAULT_API_HASH)
+BOT_SESSION_NAME = "bot_session"
+bot = TelegramClient(BOT_SESSION_NAME, DEFAULT_API_ID, DEFAULT_API_HASH)
 
 user_state: Dict[int, Dict[str, Any]] = {}
 user_default_2fa: Dict[int, str] = {}    # user_id -> default / old 2FA password
@@ -9299,16 +9313,35 @@ async def main():
     while True:
         try:
             if not bot.is_connected():
-                await bot.start(bot_token=BOT_TOKEN)
-                print("✅ Online and ready: Clean All Tools Direct Grid without Reset Button!")
+                await bot.start(bot_token=str(BOT_TOKEN).strip())
+                me = await bot.get_me()
+                print(f"✅ Online and ready: @{getattr(me, 'username', 'Bot')} ({getattr(me, 'id', '')})!")
+                logging.info(f"[SYSTEM] Bot @{getattr(me, 'username', '')} is online and listening to commands.")
             await bot.run_until_disconnected()
         except asyncio.CancelledError:
             break
         except (ConnectionError, OSError) as net_err:
             logging.warning(f"[WARNING] Bot network interrupted ({net_err}). Reconnecting in 5s...")
+            try:
+                await bot.disconnect()
+            except Exception:
+                pass
             await asyncio.sleep(5)
         except Exception as e:
+            err_str = str(e)
             logging.error(f"[ERROR] Bot main loop exception: {e}. Reconnecting in 5s...")
+            try:
+                await bot.disconnect()
+            except Exception:
+                pass
+            if "The key is not registered" in err_str or "bytes or str expected" in err_str:
+                for _f in [os.path.join(VOLUME_DIR, "bot_session.session"), os.path.join(VOLUME_DIR, "bot_session.session-journal"), "bot_session.session", "bot_session.session-journal"]:
+                    if os.path.exists(_f):
+                        try:
+                            os.remove(_f)
+                            logging.info(f"[AUTO-HEAL] Cleared corrupt session file: {_f}")
+                        except Exception:
+                            pass
             await asyncio.sleep(5)
 
 if __name__ == "__main__":
