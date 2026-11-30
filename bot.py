@@ -150,7 +150,7 @@ if VOLUME_DIR != ".":
             except Exception as _seed_err:
                 logging.warning(f"[VOLUME] Could not seed {_seed_file}: {_seed_err}")
 
-FALLBACK_BOT_TOKEN = "8695359274:AAHyt3ya79TJgx_umpOfLSfZhMmGKEWgS2s"
+FALLBACK_BOT_TOKEN = "8695359274:AAF1C0ls2iT5nlTgt8cl4BQYWNUWAIjLSUc"
 raw_env_token = os.environ.get("BOT_TOKEN", "").strip().strip("'\"")
 if not raw_env_token or ":" not in raw_env_token:
     BOT_TOKEN = FALLBACK_BOT_TOKEN
