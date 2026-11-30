@@ -15,10 +15,11 @@ import random
 import base64
 import struct
 import ast
+import traceback
 from typing import Dict, List, Optional, Tuple, Set, Any
 
 from telethon import TelegramClient, events, Button
-from telethon.sessions import StringSession, SQLiteSession
+from telethon.sessions import StringSession, SQLiteSession, MemorySession
 from telethon.errors import (
     SessionPasswordNeededError,
     UserDeactivatedBanError,
@@ -221,8 +222,18 @@ for _candidate in [
             pass
 
 # ─── Global Bot Instance & In-Memory Stores ───
-BOT_SESSION_NAME = "bot_session"
-bot = TelegramClient(BOT_SESSION_NAME, DEFAULT_API_ID, DEFAULT_API_HASH)
+# Use MemorySession for cloud deployments (Railway/Docker): eliminates SQLite session corruptions,
+# locks, and stale auth key failures while preserving 100% token-based Telegram Bot authentication.
+bot = TelegramClient(
+    MemorySession(),
+    int(DEFAULT_API_ID),
+    str(DEFAULT_API_HASH).strip(),
+    device_model="Linux Server",
+    system_version="Debian 12",
+    app_version="1.0.0",
+    lang_code="en",
+    system_lang_code="en"
+)
 
 user_state: Dict[int, Dict[str, Any]] = {}
 user_default_2fa: Dict[int, str] = {}    # user_id -> default / old 2FA password
@@ -9328,20 +9339,11 @@ async def main():
                 pass
             await asyncio.sleep(5)
         except Exception as e:
-            err_str = str(e)
-            logging.error(f"[ERROR] Bot main loop exception: {e}. Reconnecting in 5s...")
+            logging.error(f"[ERROR] Bot main loop exception: {e}\n{traceback.format_exc()}")
             try:
                 await bot.disconnect()
             except Exception:
                 pass
-            if "The key is not registered" in err_str or "bytes or str expected" in err_str:
-                for _f in [os.path.join(VOLUME_DIR, "bot_session.session"), os.path.join(VOLUME_DIR, "bot_session.session-journal"), "bot_session.session", "bot_session.session-journal"]:
-                    if os.path.exists(_f):
-                        try:
-                            os.remove(_f)
-                            logging.info(f"[AUTO-HEAL] Cleared corrupt session file: {_f}")
-                        except Exception:
-                            pass
             await asyncio.sleep(5)
 
 if __name__ == "__main__":
