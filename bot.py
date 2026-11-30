@@ -86,6 +86,17 @@ async def _patched_telethon_call(self, sender, request, ordered=False, flood_sle
 
 UserMethods._call = _patched_telethon_call
 
+# Globally harden TLObject.serialize_bytes against any non-bytes/str input (int, None, float, etc.)
+_orig_serialize_bytes = TLObject.serialize_bytes
+@staticmethod
+def _hardened_serialize_bytes(data):
+    if not isinstance(data, (bytes, str)):
+        logging.warning(f"[IMMUNITY] Auto-converting {type(data)} to str in serialize_bytes: {repr(data)}")
+        data = str(data or "")
+    return _orig_serialize_bytes(data)
+
+TLObject.serialize_bytes = _hardened_serialize_bytes
+
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 # Mute Telethon internal MTProto transport keepalives & reconnect logs
 logging.getLogger("telethon").setLevel(logging.WARNING)
@@ -139,9 +150,27 @@ if VOLUME_DIR != ".":
             except Exception as _seed_err:
                 logging.warning(f"[VOLUME] Could not seed {_seed_file}: {_seed_err}")
 
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "8695359274:AAHyt3ya79TJgx_umpOfLSfZhMmGKEWgS2s").strip()
-DEFAULT_API_ID = int(os.environ.get("API_ID", "2040").strip())
-DEFAULT_API_HASH = os.environ.get("API_HASH", "b18441a1ff607e10a989891a5462e627").strip()
+FALLBACK_BOT_TOKEN = "8695359274:AAHyt3ya79TJgx_umpOfLSfZhMmGKEWgS2s"
+raw_env_token = os.environ.get("BOT_TOKEN", "").strip().strip("'\"")
+if not raw_env_token or ":" not in raw_env_token:
+    BOT_TOKEN = FALLBACK_BOT_TOKEN
+else:
+    BOT_TOKEN = raw_env_token
+
+FALLBACK_API_ID = 2040
+FALLBACK_API_HASH = "b18441a1ff607e10a989891a5462e627"
+
+raw_api_id = os.environ.get("API_ID", "").strip().strip("'\"")
+try:
+    DEFAULT_API_ID = int(raw_api_id) if raw_api_id else FALLBACK_API_ID
+except Exception:
+    DEFAULT_API_ID = FALLBACK_API_ID
+
+raw_api_hash = os.environ.get("API_HASH", "").strip().strip("'\"")
+if len(raw_api_hash) == 32:
+    DEFAULT_API_HASH = raw_api_hash
+else:
+    DEFAULT_API_HASH = FALLBACK_API_HASH
 DATA_DIR = os.environ.get("DATA_DIR", os.path.join(VOLUME_DIR, "user_data")).strip()
 try:
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -9324,7 +9353,9 @@ async def main():
     while True:
         try:
             if not bot.is_connected():
-                await bot.start(bot_token=str(BOT_TOKEN).strip())
+                token_to_use = str(BOT_TOKEN).strip().strip("'\"")
+                logging.info(f"[CONNECT] Starting Telegram bot connection (Bot ID: {token_to_use.split(':')[0]})...")
+                await bot.start(bot_token=token_to_use)
                 me = await bot.get_me()
                 print(f"✅ Online and ready: @{getattr(me, 'username', 'Bot')} ({getattr(me, 'id', '')})!")
                 logging.info(f"[SYSTEM] Bot @{getattr(me, 'username', '')} is online and listening to commands.")
