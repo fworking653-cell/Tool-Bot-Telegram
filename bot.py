@@ -251,18 +251,33 @@ for _candidate in [
             pass
 
 # ─── Global Bot Instance & In-Memory Stores ───
-# Use MemorySession for cloud deployments (Railway/Docker): eliminates SQLite session corruptions,
-# locks, and stale auth key failures while preserving 100% token-based Telegram Bot authentication.
+# Use persistent StringSession on cloud storage (Railway Volume /app/data):
+# 100% immune to SQLite database locks/missing table bugs, and avoids repeated token re-login FloodWait on restarts.
+SESSION_STRING_FILE = os.path.join(VOLUME_DIR, "bot_session.string")
+_saved_session_str = ""
+if os.path.exists(SESSION_STRING_FILE):
+    try:
+        with open(SESSION_STRING_FILE, "r", encoding="utf-8") as f:
+            _saved_session_str = f.read().strip()
+        if _saved_session_str:
+            logging.info("[SESSION] Loaded existing session string from persistent volume.")
+    except Exception as _e:
+        logging.warning(f"[SESSION] Could not read {SESSION_STRING_FILE}: {_e}")
+
+bot_session = StringSession(_saved_session_str)
+
 bot = TelegramClient(
-    MemorySession(),
-    int(DEFAULT_API_ID),
-    str(DEFAULT_API_HASH).strip(),
+    session=bot_session,
+    api_id=int(DEFAULT_API_ID),
+    api_hash=str(DEFAULT_API_HASH).strip(),
     device_model="Linux Server",
     system_version="Debian 12",
     app_version="1.0.0",
     lang_code="en",
     system_lang_code="en"
 )
+bot.api_id = int(DEFAULT_API_ID)
+bot.api_hash = str(DEFAULT_API_HASH).strip()
 
 user_state: Dict[int, Dict[str, Any]] = {}
 user_default_2fa: Dict[int, str] = {}    # user_id -> default / old 2FA password
@@ -9354,14 +9369,40 @@ async def main():
         try:
             if not bot.is_connected():
                 token_to_use = str(BOT_TOKEN).strip().strip("'\"")
-                logging.info(f"[CONNECT] Starting Telegram bot connection (Bot ID: {token_to_use.split(':')[0]})...")
-                await bot.start(bot_token=token_to_use)
+                bot.api_id = int(DEFAULT_API_ID)
+                bot.api_hash = str(DEFAULT_API_HASH).strip()
+                logging.info(f"[CONNECT] Starting Telegram bot connection (Bot ID: {token_to_use.split(':')[0]}, API ID: {bot.api_id})...")
+                
+                await bot.connect()
                 me = await bot.get_me()
+                if me is None:
+                    logging.info("[AUTH] Session not yet authorized. Authorizing bot with bot_token...")
+                    await bot.sign_in(bot_token=token_to_use)
+                    me = await bot.get_me()
+
+                # Persist session string so container restarts never trigger repeated token login / FloodWait
+                try:
+                    curr_str = bot.session.save()
+                    if curr_str:
+                        with open(SESSION_STRING_FILE, "w", encoding="utf-8") as f:
+                            f.write(curr_str)
+                        logging.info(f"[SESSION] Successfully saved active bot session to {SESSION_STRING_FILE}")
+                except Exception as save_err:
+                    logging.warning(f"[SESSION] Could not persist session string: {save_err}")
+
                 print(f"✅ Online and ready: @{getattr(me, 'username', 'Bot')} ({getattr(me, 'id', '')})!")
                 logging.info(f"[SYSTEM] Bot @{getattr(me, 'username', '')} is online and listening to commands.")
             await bot.run_until_disconnected()
         except asyncio.CancelledError:
             break
+        except FloodWaitError as flood_err:
+            wait_s = flood_err.seconds
+            logging.warning(f"[RATE_LIMIT] Telegram server requires security cooldown of {wait_s}s (~{round(wait_s/60, 1)} minutes). Waiting safely before reconnecting...")
+            try:
+                await bot.disconnect()
+            except Exception:
+                pass
+            await asyncio.sleep(wait_s + 2)
         except (ConnectionError, OSError) as net_err:
             logging.warning(f"[WARNING] Bot network interrupted ({net_err}). Reconnecting in 5s...")
             try:
