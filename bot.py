@@ -4343,11 +4343,52 @@ async def resend_recreated_sessions_cmd(event):
             if os.path.isfile(path) and not os.path.islink(path):
                 archive_paths.append(path)
 
-    if not archive_paths:
+    latest_archive = max(archive_paths, key=os.path.getmtime) if archive_paths else None
+    if latest_archive is None and os.path.isdir(user_dir):
+        recreation_dirs = []
+        for dirname in os.listdir(user_dir):
+            path = os.path.join(user_dir, dirname)
+            if (
+                dirname.startswith("recreated_out_")
+                and os.path.isdir(path)
+                and not os.path.islink(path)
+            ):
+                recreation_dirs.append(path)
+
+        recreation_dirs.sort(key=os.path.getmtime, reverse=True)
+        for recreation_dir in recreation_dirs:
+            output_files = []
+            has_session = False
+
+            def raise_walk_error(error):
+                raise error
+
+            for root, _, filenames in os.walk(recreation_dir, onerror=raise_walk_error):
+                for filename in filenames:
+                    path = os.path.join(root, filename)
+                    if not os.path.isfile(path) or os.path.islink(path):
+                        continue
+                    if filename.lower().endswith((".session", ".json")):
+                        output_files.append(path)
+                    if filename.lower().endswith(".session"):
+                        has_session = True
+
+            if not has_session:
+                continue
+
+            latest_archive = os.path.join(
+                user_dir,
+                f"Recreated_New_Sessions_Recovery_{time.time_ns()}.zip"
+            )
+            with zipfile.ZipFile(latest_archive, "w", zipfile.ZIP_DEFLATED) as archive:
+                for path in sorted(output_files):
+                    archive.write(path, arcname=os.path.relpath(path, recreation_dir))
+            break
+
+    if latest_archive is None:
         await event.respond(get_t(user_id, "resend_recreated_not_found"))
         return
 
-    latest_archive = max(archive_paths, key=os.path.getmtime)
     await bot.send_file(
         user_id,
         latest_archive,
