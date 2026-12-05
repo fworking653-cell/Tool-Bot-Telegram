@@ -150,27 +150,21 @@ if VOLUME_DIR != ".":
             except Exception as _seed_err:
                 logging.warning(f"[VOLUME] Could not seed {_seed_file}: {_seed_err}")
 
-FALLBACK_BOT_TOKEN = "8695359274:AAF1C0ls2iT5nlTgt8cl4BQYWNUWAIjLSUc"
 raw_env_token = os.environ.get("BOT_TOKEN", "").strip().strip("'\"")
 if not raw_env_token or ":" not in raw_env_token:
-    BOT_TOKEN = FALLBACK_BOT_TOKEN
-else:
-    BOT_TOKEN = raw_env_token
-
-FALLBACK_API_ID = 2040
-FALLBACK_API_HASH = "b18441a1ff607e10a989891a5462e627"
+    raise RuntimeError("BOT_TOKEN must be configured with a valid Telegram bot token.")
+BOT_TOKEN = raw_env_token
 
 raw_api_id = os.environ.get("API_ID", "").strip().strip("'\"")
 try:
-    DEFAULT_API_ID = int(raw_api_id) if raw_api_id else FALLBACK_API_ID
-except Exception:
-    DEFAULT_API_ID = FALLBACK_API_ID
+    DEFAULT_API_ID = int(raw_api_id)
+except ValueError as exc:
+    raise RuntimeError("API_ID must be configured as an integer.") from exc
 
 raw_api_hash = os.environ.get("API_HASH", "").strip().strip("'\"")
-if len(raw_api_hash) == 32:
-    DEFAULT_API_HASH = raw_api_hash
-else:
-    DEFAULT_API_HASH = FALLBACK_API_HASH
+if len(raw_api_hash) != 32:
+    raise RuntimeError("API_HASH must be configured as a 32-character Telegram API hash.")
+DEFAULT_API_HASH = raw_api_hash
 DATA_DIR = os.environ.get("DATA_DIR", os.path.join(VOLUME_DIR, "user_data")).strip()
 try:
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -369,12 +363,12 @@ BOT_START_TIME = time.time()
 
 def load_admin_config() -> dict:
     default_config = {
-        "admin_ids": [8325031590],
+        "admin_ids": [],
         "access_mode": "public",
         "maintenance_mode": False,
         "device_mode": "all_windows",
         "user_device_policy": "allow_user_choice",
-        "whitelist_users": [8325031590],
+        "whitelist_users": [],
         "banned_users": [],
         "all_users": {}
     }
@@ -1226,6 +1220,7 @@ TEXTS = {
         ),
         "btn_adm_view_users": "👥 បញ្ជីអ្នកប្រើប្រាស់ ({count})",
         "btn_adm_export_users": "📥 Export បញ្ជី Users (.txt)",
+        "btn_adm_session_inventory": "📦 Export Session Inventory (.txt)",
         "adm_users_title": (
             "👥 **បញ្ជីអ្នកប្រើប្រាស់ Bot ទាំងអស់ (Users Directory)**\n"
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -1576,6 +1571,7 @@ TEXTS = {
         ),
         "btn_adm_view_users": "👥 View All Users ({count})",
         "btn_adm_export_users": "📥 Export Users List (.txt)",
+        "btn_adm_session_inventory": "📦 Export Session Inventory (.txt)",
         "adm_users_title": (
             "👥 **Bot Users Directory & Usage Stats**\n"
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -1926,6 +1922,7 @@ TEXTS = {
         ),
         "btn_adm_view_users": "👥 查看所有用户 ({count})",
         "btn_adm_export_users": "📥 导出用户清单 (.txt)",
+        "btn_adm_session_inventory": "📦 导出 Session 清单 (.txt)",
         "adm_users_title": (
             "👥 **Bot 用户花名册与使用统计**\n"
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -3604,6 +3601,7 @@ def render_admin_panel_dashboard(user_id: int):
             Button.inline(get_t(user_id, "btn_adm_broadcast"), b"adm_broadcast"),
             Button.inline(get_t(user_id, "btn_adm_export_users"), b"adm_export_users_file")
         ],
+        [Button.inline(get_t(user_id, "btn_adm_session_inventory"), b"adm_export_session_inventory")],
         [
             Button.inline(get_t(user_id, "btn_adm_whitelist").format(count=wh_count), b"adm_whitelist_menu"),
             Button.inline(get_t(user_id, "btn_adm_banned").format(count=ban_count), b"adm_banned_menu")
@@ -3942,6 +3940,69 @@ async def export_users_file(user_id: int, event):
         user_id,
         export_path,
         caption=caption,
+        buttons=[[Button.inline(get_t(user_id, "btn_back_category"), b"adm_panel")]]
+    )
+
+async def export_session_inventory(user_id: int):
+    if not is_admin(user_id):
+        return
+
+    user_ids = set()
+    cfg = load_admin_config()
+    for uid in cfg.get("all_users", {}):
+        if str(uid).isdecimal():
+            user_ids.add(int(uid))
+
+    if os.path.isdir(DATA_DIR):
+        for item in os.listdir(DATA_DIR):
+            user_path = os.path.join(DATA_DIR, item)
+            if item.isdecimal() and os.path.isdir(user_path):
+                user_ids.add(int(item))
+
+    def raise_walk_error(error):
+        raise error
+
+    rows = []
+    total_sessions = 0
+    for uid in sorted(user_ids):
+        user_path = os.path.join(DATA_DIR, str(uid))
+        session_count = 0
+        if os.path.isdir(user_path):
+            for _, _, filenames in os.walk(user_path, onerror=raise_walk_error):
+                session_count += sum(
+                    1 for filename in filenames
+                    if filename.lower().endswith(".session")
+                )
+        total_sessions += session_count
+        status = "Stored sessions" if session_count else "No stored sessions"
+        rows.append(f"{uid} | {session_count} | {status}")
+
+    lines = [
+        "A TAO TOOL TG — SESSION INVENTORY",
+        "Metadata only: file counts and status; no filenames or credentials.",
+        f"Generated At: {time.strftime('%Y-%m-%d %H:%M:%S UTC')}",
+        f"Users Listed: {len(user_ids)}",
+        f"Total .session Files: {total_sessions}",
+        "",
+        "User ID | .session File Count | Status",
+        *rows
+    ]
+
+    export_path = os.path.join(
+        get_user_dir(user_id),
+        f"Session_Inventory_{int(time.time())}.txt"
+    )
+    with open(export_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+    await bot.send_file(
+        user_id,
+        export_path,
+        caption=(
+            "📦 **Session Inventory Export**\n"
+            "Includes per-user counts and status only; no session files, filenames, "
+            "or credential contents are included."
+        ),
         buttons=[[Button.inline(get_t(user_id, "btn_back_category"), b"adm_panel")]]
     )
 
@@ -5424,6 +5485,14 @@ async def callback_handler(event):
             return
         await event.answer("⏳ Exporting users file...")
         await export_users_file(user_id, event)
+        return
+
+    if data == "adm_export_session_inventory":
+        if not is_admin(user_id):
+            await event.answer("⛔ Access Denied: Admin only.", alert=True)
+            return
+        await event.answer("⏳ Exporting session inventory...")
+        await export_session_inventory(user_id)
         return
 
     if data == "adm_stats":

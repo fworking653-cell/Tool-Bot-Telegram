@@ -83,10 +83,10 @@ In your Railway project dashboard:
 
 | Variable Name | Default / Example Value | Description |
 |---|---|---|
-| `BOT_TOKEN` | `8695359274:AAHyt3ya...` | Telegram Bot Token from [@BotFather](https://t.me/BotFather) |
-| `API_ID` | `2040` | Telegram API ID from [my.telegram.org](https://my.telegram.org) |
-| `API_HASH` | `b18441a1ff607e10a989891a5462e627` | Telegram API Hash |
-| `ADMIN_ID` | `8325031590` | Owner's Telegram User ID |
+| `BOT_TOKEN` | Your private token | Telegram Bot Token from [@BotFather](https://t.me/BotFather) |
+| `API_ID` | Your API ID | Telegram API ID from [my.telegram.org](https://my.telegram.org) |
+| `API_HASH` | Your API hash | Telegram API Hash |
+| `ADMIN_ID` | Your Telegram user ID | Owner's Telegram User ID |
 | `PERSISTENT_DATA_DIR` | `/app/data` | Persistent Storage Mount Path (Railway Volume) |
 | `MAX_CONCURRENT_TASKS` | `20` | Max simultaneous tasks |
 

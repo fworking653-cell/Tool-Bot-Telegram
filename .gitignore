@@ -14,6 +14,7 @@ dist/
 *.session
 *.session-journal
 user_data/
+admin_config.json
 user_device_prefs.json
 user_lang.json
 
