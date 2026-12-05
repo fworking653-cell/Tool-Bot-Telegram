@@ -1095,6 +1095,8 @@ TEXTS = {
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         ),
         "btn_export_zip": "📦 Export ទាំងអស់ (.zip)",
+        "resend_recreated_not_found": "⚠️ រកមិនឃើញ ZIP Session ដែលបានបង្កើតថ្មីនៅក្នុងថតគណនីរបស់អ្នកទេ។ ឯកសារបណ្ដោះអាសន្នត្រូវបានរក្សាទុកប្រហែល 2 ម៉ោង។",
+        "resend_recreated_caption": "📦 ឯកសារ ZIP Session ដែលអ្នកបានបង្កើតថ្មី។",
         "btn_use_created": "⚡ ប្រើប្រាស់ Session ដែលទើបបង្កើតថ្មី ({count})",
         
         # Forward Wizard (Only Place with Session Manager)
@@ -1450,6 +1452,8 @@ TEXTS = {
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         ),
         "btn_export_zip": "📦 Export All (.zip)",
+        "resend_recreated_not_found": "⚠️ No saved recreated-session ZIP was found in your account folder. Temporary files are kept for about 2 hours.",
+        "resend_recreated_caption": "📦 Your saved recreated-session archive.",
         "btn_use_created": "⚡ Use Newly Created Sessions ({count})",
         
         # Forward Wizard (Only Place with Session Manager)
@@ -1801,6 +1805,8 @@ TEXTS = {
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         ),
         "btn_export_zip": "📦 导出全部 (.zip)",
+        "resend_recreated_not_found": "⚠️ 您的账号目录中没有找到已保存的 Session ZIP。临时文件大约保留 2 小时。",
+        "resend_recreated_caption": "📦 您保存的 Session 压缩包。",
         "btn_use_created": "⚡ 直接运行刚创建的账号 ({count})",
         
         # Forward Wizard (Only Place with Session Manager)
@@ -4318,6 +4324,36 @@ async def export_users_cmd(event):
     if not is_admin(user_id):
         return
     await export_users_file(user_id, event)
+
+@bot.on(events.NewMessage(incoming=True, pattern=r"^/resendrecreated(?:@\w+)?$"))
+async def resend_recreated_sessions_cmd(event):
+    if getattr(event, 'out', False):
+        return
+    user_id = event.sender_id
+    user_dir = os.path.join(DATA_DIR, str(user_id))
+    archive_paths = []
+    if os.path.isdir(user_dir):
+        for filename in os.listdir(user_dir):
+            if not (
+                filename.startswith("Recreated_New_Sessions_")
+                and filename.lower().endswith(".zip")
+            ):
+                continue
+            path = os.path.join(user_dir, filename)
+            if os.path.isfile(path) and not os.path.islink(path):
+                archive_paths.append(path)
+
+    if not archive_paths:
+        await event.respond(get_t(user_id, "resend_recreated_not_found"))
+        return
+
+    latest_archive = max(archive_paths, key=os.path.getmtime)
+    await bot.send_file(
+        user_id,
+        latest_archive,
+        caption=get_t(user_id, "resend_recreated_caption"),
+        buttons=main_dashboard(user_id)
+    )
 
 @bot.on(events.NewMessage(incoming=True, pattern=r"^/adduser\s+(\d+)"))
 async def add_user_cmd(event):

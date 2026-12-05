@@ -12,6 +12,7 @@ Designed for 24/7 cloud deployment on **[Railway](https://railway.com/)** and **
 - 📁 **Bi-directional Conversion**: Convert `TData -> Session` and `Session -> TData`.
 - 🔐 **2FA Password Security**: Set 2FA, remove 2FA, change passwords, and request 7-day resets.
 - 📱 **Session Device Management**: List connected devices and terminate/logout other sessions.
+- 🗃️ **Recreation Recovery**: Use `/resendrecreated` to resend your latest recreated-session ZIP while it remains stored.
 - 🛡️ **SpamBot & Limit Verification**: Check account restrictions and contact limits.
 - 📩 **OTP Code Delivery**: Read and forward Telegram login codes instantly.
 - 📦 **File Tools**: Merge ZIP files, rename ZIP archives, and bulk forward messages.
