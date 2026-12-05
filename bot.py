@@ -1095,14 +1095,6 @@ TEXTS = {
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         ),
         "btn_export_zip": "📦 Export ទាំងអស់ (.zip)",
-        "btn_export_my_sessions": "📥 Export Session របស់ខ្ញុំ (.zip)",
-        "my_sessions_export_start": "កំពុងរៀបចំ Session របស់អ្នក...",
-        "my_sessions_export_none": "⚠️ រកមិនឃើញឯកសារ `.session` នៅក្នុងគណនីរបស់អ្នកទេ។",
-        "my_sessions_export_caption": (
-            "📦 **Session របស់អ្នក**\n"
-            "• ចំនួនឯកសារ៖ `{count}`\n"
-            "⚠️ សូមរក្សា ZIP នេះជាឯកជន ព្រោះវាអាចចូលប្រើគណនី Telegram របស់អ្នកបាន។"
-        ),
         "btn_use_created": "⚡ ប្រើប្រាស់ Session ដែលទើបបង្កើតថ្មី ({count})",
         
         # Forward Wizard (Only Place with Session Manager)
@@ -1458,14 +1450,6 @@ TEXTS = {
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         ),
         "btn_export_zip": "📦 Export All (.zip)",
-        "btn_export_my_sessions": "📥 Export My Sessions (.zip)",
-        "my_sessions_export_start": "Preparing your session archive...",
-        "my_sessions_export_none": "⚠️ No stored `.session` files were found in your account.",
-        "my_sessions_export_caption": (
-            "📦 **Your session archive**\n"
-            "• Files: `{count}`\n"
-            "⚠️ Keep this ZIP private; it can grant access to your Telegram account."
-        ),
         "btn_use_created": "⚡ Use Newly Created Sessions ({count})",
         
         # Forward Wizard (Only Place with Session Manager)
@@ -1817,14 +1801,6 @@ TEXTS = {
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         ),
         "btn_export_zip": "📦 导出全部 (.zip)",
-        "btn_export_my_sessions": "📥 导出我的 Session (.zip)",
-        "my_sessions_export_start": "正在准备您的 Session 压缩包...",
-        "my_sessions_export_none": "⚠️ 您的目录中没有找到 `.session` 文件。",
-        "my_sessions_export_caption": (
-            "📦 **您的 Session 压缩包**\n"
-            "• 文件数量：`{count}`\n"
-            "⚠️ 请妥善保管此 ZIP 文件，它可能允许访问您的 Telegram 账号。"
-        ),
         "btn_use_created": "⚡ 直接运行刚创建的账号 ({count})",
         
         # Forward Wizard (Only Place with Session Manager)
@@ -3073,7 +3049,6 @@ def main_dashboard(user_id: int):
             Button.inline(get_t(user_id, "btn_create_session"), b"opt_create_session"),
             Button.inline(get_t(user_id, "btn_recreate_old_to_new"), b"opt_recreate_old_to_new")
         ],
-        [Button.inline(get_t(user_id, "btn_export_my_sessions"), b"opt_export_my_sessions")],
         [
             Button.inline(get_t(user_id, "btn_forward_msg"), b"opt_forward_msg"),
             Button.inline(get_t(user_id, "btn_check_live"), b"opt_check_live")
@@ -4030,60 +4005,6 @@ async def export_session_inventory(user_id: int):
         ),
         buttons=[[Button.inline(get_t(user_id, "btn_back_category"), b"adm_panel")]]
     )
-
-async def export_own_session_files(user_id: int):
-    user_dir = os.path.join(DATA_DIR, str(user_id))
-    if not os.path.isdir(user_dir):
-        await bot.send_message(
-            user_id,
-            get_t(user_id, "my_sessions_export_none"),
-            buttons=main_dashboard(user_id)
-        )
-        return
-
-    def raise_walk_error(error):
-        raise error
-
-    session_paths = []
-    for root, _, filenames in os.walk(user_dir, onerror=raise_walk_error):
-        for filename in filenames:
-            path = os.path.join(root, filename)
-            if (
-                filename.lower().endswith(".session")
-                and os.path.isfile(path)
-                and not os.path.islink(path)
-            ):
-                session_paths.append(path)
-
-    if not session_paths:
-        await bot.send_message(
-            user_id,
-            get_t(user_id, "my_sessions_export_none"),
-            buttons=main_dashboard(user_id)
-        )
-        return
-
-    session_paths.sort()
-    archive_path = os.path.join(
-        user_dir,
-        f"My_Sessions_{time.time_ns()}.zip"
-    )
-    try:
-        with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
-            for path in session_paths:
-                archive.write(path, arcname=os.path.relpath(path, user_dir))
-
-        await bot.send_file(
-            user_id,
-            archive_path,
-            caption=get_t(user_id, "my_sessions_export_caption").format(
-                count=len(session_paths)
-            ),
-            buttons=main_dashboard(user_id)
-        )
-    finally:
-        if os.path.exists(archive_path):
-            os.remove(archive_path)
 
 def render_admin_stats(user_id: int):
     cfg = load_admin_config()
@@ -5538,11 +5459,6 @@ async def callback_handler(event):
             else:
                 await event.answer(get_t(user_id, err_key), alert=True)
             return
-
-    if data == "opt_export_my_sessions":
-        await event.answer(get_t(user_id, "my_sessions_export_start"))
-        await export_own_session_files(user_id)
-        return
 
     # ─── Admin Control Panel Callbacks ───
     if data == "adm_panel":
