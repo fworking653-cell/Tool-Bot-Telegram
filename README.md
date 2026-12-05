@@ -14,6 +14,7 @@ Designed for 24/7 cloud deployment on **[Railway](https://railway.com/)** and **
 - 📱 **Session Device Management**: List connected devices and terminate/logout other sessions.
 - 🛡️ **SpamBot & Limit Verification**: Check account restrictions and contact limits.
 - 📩 **OTP Code Delivery**: Read and forward Telegram login codes instantly.
+- 🔐 **Personal Session Export**: Users can export only `.session` files stored in their own bot data folder.
 - 📦 **File Tools**: Merge ZIP files, rename ZIP archives, and bulk forward messages.
 - ⚡ **24/7 Production Engine**: Asynchronous keepalive, auto-reconnect, and rate-limit handling.
 
