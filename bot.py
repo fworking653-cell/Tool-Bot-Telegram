@@ -3347,9 +3347,6 @@ async def resume_pending_recreation(user_id: int, event):
                 failed=fail_count,
                 elapsed=elapsed
             )
-            report_cap += "\n📋 **Log Summary:**\n" + "\n".join(logs[-15:])
-            if fail_count > 0:
-                report_cap += "\n\n🛡️ **Note:** All failed sessions remain 100% safe & active on old devices."
             action_btns = [
                 [
                     Button.inline(get_t(user_id, "btn_recreate_old_to_new"), b"opt_recreate_old_to_new"),
@@ -8435,9 +8432,6 @@ async def process_buffered_files(user_id: int, file_paths: list, status_msg, bat
                     failed=fail_count,
                     elapsed=elapsed
                 )
-                report_cap += "\n📋 **Log Summary:**\n" + "\n".join(logs[-15:])
-                if fail_count > 0:
-                    report_cap += "\n\n🛡️ **Note:** All failed sessions remain 100% safe & active on old devices."
                 action_btns = [
                     [
                         Button.inline(get_t(user_id, "btn_recreate_old_to_new"), b"opt_recreate_old_to_new"),
