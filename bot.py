@@ -3526,7 +3526,8 @@ async def cleanup_old_files_loop():
                         for name in files:
                             fp = os.path.join(root, name)
                             try:
-                                if (now - os.path.getmtime(fp)) > max_age:
+                                retention = get_user_file_retention_seconds(u_path, fp)
+                                if (now - os.path.getmtime(fp)) > retention:
                                     os.remove(fp)
                             except Exception:
                                 pass
@@ -3540,6 +3541,18 @@ async def cleanup_old_files_loop():
         except Exception as e:
             logging.error(f"Cleanup error: {e}")
         await asyncio.sleep(600)
+
+def get_user_file_retention_seconds(user_dir: str, file_path: str) -> int:
+    relative_parts = os.path.relpath(file_path, user_dir).split(os.sep)
+    if relative_parts[0].startswith("recreated_out_"):
+        return 24 * 60 * 60
+    if (
+        len(relative_parts) == 1
+        and relative_parts[0].startswith("Recreated_New_Sessions_")
+        and relative_parts[0].lower().endswith(".zip")
+    ):
+        return 24 * 60 * 60
+    return 2 * 60 * 60
 
 # ─── Admin Control Panel UI Engine ───
 
